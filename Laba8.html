@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Список задач</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <style>* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background-color: #f4f4f9;
+  color: #333;
+  margin: 0;
+  padding: 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+}
+
+.container {
+  background: #fff;
+  padding: 24px;
+  border-radius: 8px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  width: 100%;
+  max-width: 480px;
+}
+
+h1 {
+  text-align: center;
+  margin: 0 0 20px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.input-section {
+  display: flex;
+  gap: 10px;
+}
+
+input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font: inherit;
+}
+
+input[type="text"]:focus {
+  outline: 2px solid #5cb85c;
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+button {
+  padding: 10px;
+  border: none;
+  border-radius: 4px;
+  background-color: #5cb85c;
+  color: white;
+  cursor: pointer;
+  font: inherit;
+}
+
+button:hover {
+  background-color: #4cae4c;
+}
+
+button:focus-visible {
+  outline: 2px solid #333;
+  outline-offset: 2px;
+}
+
+.filters {
+  display: flex;
+  gap: 8px;
+  margin: 20px 0;
+}
+
+.filter-button {
+  flex: 1;
+  padding: 8px 6px;
+  background-color: #e9ecef;
+  color: #495057;
+  font-size: 13px;
+}
+
+.filter-button:hover {
+  background-color: #dde1e5;
+}
+
+.filter-button.active {
+  background-color: #5cb85c;
+  color: white;
+}
+
+ul {
+  list-style-type: none;
+  padding: 0;
+  margin: 0;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background: #f9f9f9;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  margin-bottom: 10px;
+}
+
+.task-checkbox {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: #5cb85c;
+  cursor: pointer;
+}
+
+.task-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+li.completed .task-text {
+  text-decoration: line-through;
+  color: #888;
+}
+
+.delete-button {
+  flex-shrink: 0;
+  background-color: #d9534f;
+}
+
+.delete-button:hover {
+  background-color: #c9302c;
+}
+
+.empty-message {
+  color: #777;
+  text-align: center;
+  margin: 20px 0 0;
+}
+
+@media (max-width: 400px) {
+  body {
+    padding: 12px;
+  }
+
+  .container {
+    padding: 16px;
+  }
+
+  .filters {
+    flex-wrap: wrap;
+  }
+
+  .filter-button {
+    flex-basis: 30%;
+    font-size: 12px;
+  }
+}</style>
+  <body>
+    <main class="container">
+      <h1>TO-DO-LIST</h1>
+
+      <form id="taskForm" class="input-section">
+        <label class="visually-hidden" for="taskInput">Новая задача</label>
+        <input
+          type="text"
+          id="taskInput"
+          placeholder="Введите задачу"
+          autocomplete="off"
+          required
+        >
+        <button type="submit">Добавить</button>
+      </form>
+
+      <div class="filters" role="group" aria-label="Фильтр задач">
+        <button type="button" class="filter-button active" data-filter="all" aria-pressed="true">Все</button>
+        <button type="button" class="filter-button" data-filter="completed" aria-pressed="false">Выполненные</button>
+        <button type="button" class="filter-button" data-filter="active" aria-pressed="false">Невыполненные</button>
+      </div>
+
+      <ul id="taskList" aria-live="polite"></ul>
+      <p id="emptyMessage" class="empty-message" hidden>Список задач пуст</p>
+    </main>
+    <script>
+      const taskForm = document.querySelector('#taskForm');
+const taskInput = document.querySelector('#taskInput');
+const taskList = document.querySelector('#taskList');
+const emptyMessage = document.querySelector('#emptyMessage');
+const filterButtons = document.querySelectorAll('.filter-button');
+
+// Получаем сохранённые задачи или создаём пустой массив.
+let tasks = JSON.parse(localStorage.getItem('todoTasks')) || [];
+let currentFilter = 'all';
+
+function saveTasks() {
+  localStorage.setItem('todoTasks', JSON.stringify(tasks));
+}
+
+function addTask(event) {
+  event.preventDefault();
+
+  const text = taskInput.value.trim();
+  if (text === '') {
+    return;
+  }
+
+  const newTask = {
+    id: Date.now(),
+    text: text,
+    completed: false,
+  };
+
+  tasks.push(newTask);
+  saveTasks();
+  renderTasks();
+
+  taskInput.value = '';
+  taskInput.focus();
+}
+
+function deleteTask(taskId) {
+  tasks = tasks.filter(function (task) {
+    return task.id !== taskId;
+  });
+
+  saveTasks();
+  renderTasks();
+}
+
+function toggleTask(taskId) {
+  const task = tasks.find(function (item) {
+    return item.id === taskId;
+  });
+
+  if (!task) {
+    return;
+  }
+
+  task.completed = !task.completed;
+  saveTasks();
+  renderTasks();
+}
+
+function getVisibleTasks() {
+  if (currentFilter === 'completed') {
+    return tasks.filter(function (task) {
+      return task.completed;
+    });
+  }
+
+  if (currentFilter === 'active') {
+    return tasks.filter(function (task) {
+      return !task.completed;
+    });
+  }
+
+  return tasks;
+}
+
+function updateEmptyMessage(visibleTasks) {
+  emptyMessage.hidden = visibleTasks.length > 0;
+
+  if (currentFilter === 'completed') {
+    emptyMessage.textContent = 'Нет выполненных задач';
+  } else if (currentFilter === 'active') {
+    emptyMessage.textContent = 'Нет невыполненных задач';
+  } else {
+    emptyMessage.textContent = 'Список задач пуст';
+  }
+}
+
+function renderTasks() {
+  const visibleTasks = getVisibleTasks();
+  taskList.innerHTML = '';
+
+  visibleTasks.forEach(function (task) {
+    const item = document.createElement('li');
+    const checkbox = document.createElement('input');
+    const taskText = document.createElement('span');
+    const deleteButton = document.createElement('button');
+
+    if (task.completed) {
+      item.classList.add('completed');
+    }
+
+    checkbox.type = 'checkbox';
+    checkbox.className = 'task-checkbox';
+    checkbox.checked = task.completed;
+    checkbox.setAttribute('aria-label', 'Отметить выполнение задачи');
+
+    taskText.className = 'task-text';
+    taskText.textContent = task.text;
+
+    deleteButton.type = 'button';
+    deleteButton.className = 'delete-button';
+    deleteButton.textContent = 'Удалить';
+    deleteButton.setAttribute('aria-label', 'Удалить задачу');
+
+    checkbox.addEventListener('change', function () {
+      toggleTask(task.id);
+    });
+
+    deleteButton.addEventListener('click', function () {
+      deleteTask(task.id);
+    });
+
+    item.append(checkbox, taskText, deleteButton);
+    taskList.append(item);
+  });
+
+  updateEmptyMessage(visibleTasks);
+
+  filterButtons.forEach(function (button) {
+    const isActive = button.dataset.filter === currentFilter;
+    button.classList.toggle('active', isActive);
+    button.setAttribute('aria-pressed', isActive);
+  });
+}
+
+taskForm.addEventListener('submit', addTask);
+
+filterButtons.forEach(function (button) {
+  button.addEventListener('click', function () {
+    currentFilter = button.dataset.filter;
+    renderTasks();
+  });
+});
+
+renderTasks();
+    </script>
+  </body>
+</html>
